@@ -603,7 +603,8 @@ V.manual=()=>head('Manual de uso','Tudo o que você precisa para organizar o fin
 <ul><li>Faça um <b>backup</b> toda semana em Configurações. O arquivo baixa no seu aparelho. Guarde no Google Drive ou mande para o seu e-mail.</li>
 <li>Se limpar os dados ou o histórico do navegador, ou usar uma janela anônima, os lançamentos somem daquele navegador. Com o backup, você recupera tudo em <b>Restaurar um backup</b>.</li>
 <li>Use sempre o mesmo navegador e o mesmo aparelho para lançar. Para passar para outro computador ou celular, faça backup em um e restaure no outro.</li>
-<li><b>Exportar para Excel</b> gera um arquivo com todos os lançamentos, bom para mandar ao contador.</li></ul>
+<li><b>Exportar para Excel</b> gera um arquivo com todos os lançamentos, bom para mandar ao contador.</li>
+<li><b>Importar de uma planilha</b> traz os lançamentos que você já tinha no Excel ou no Google Planilhas. Copie as linhas da sua planilha (com o cabeçalho) e cole na tela de importação, ou salve como CSV e escolha o arquivo. Depois é só conferir qual coluna é a data, a descrição e o valor.</li></ul>
 
 <h2 id="m-duvidas">Dúvidas frequentes</h2>
 <details><summary>Lancei algo errado. Como corrijo?</summary><p>Em Lançamentos, clique em Editar no item. Logo depois de excluir ou dar baixa, aparece um botão Desfazer no rodapé da tela.</p></details>
@@ -612,6 +613,7 @@ V.manual=()=>head('Manual de uso','Tudo o que você precisa para organizar o fin
 <details><summary>Tenho duas empresas. Posso usar para as duas?</summary><p>Use um navegador diferente para cada empresa (por exemplo, Chrome para uma e Edge para outra). Cada navegador guarda os dados separados.</p></details>
 <details><summary>O saldo do gestor não bate com o do banco.</summary><p>Confira em Contas e bancos o extrato do mês, lançamento por lançamento, com o extrato do banco. Normalmente falta uma tarifa, uma transferência ou uma baixa. Se o ponto de partida estiver errado, ajuste o saldo inicial em Configurações.</p></details>
 <details><summary>Sou MEI. Que categorias uso?</summary><p>As que já vêm servem bem. Lance o DAS mensal em Impostos (DAS / Simples) e o seu pró-labore todo mês. Lembre que o faturamento do MEI tem limite anual: acompanhe o total do ano na DRE.</p></details>
+<details><summary>Já tenho uma planilha. Preciso digitar tudo de novo?</summary><p>Não. Em Configurações, clique em Importar de uma planilha. Selecione as linhas na sua planilha, copie, cole na tela e confira as colunas. Se a sua planilha não tiver coluna de tipo, o gestor entende valor negativo como despesa e positivo como receita. Categorias que não existirem são criadas sozinhas.</p></details>
 <details><summary>Quero rever o exemplo depois de apagar.</summary><p>Em Configurações, clique em Carregar empresa de exemplo. Faça um backup dos seus dados antes, porque o exemplo substitui o que está no navegador.</p></details>
 </div>`;
 after.manual=()=>document.querySelectorAll('[data-sec]').forEach(a=>a.onclick=e=>{e.preventDefault();document.getElementById('m-'+a.dataset.sec)?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})});
@@ -625,7 +627,7 @@ function welcome(){openDlg(`<form method="dialog"><div class="logo" style="width
  $('#w3').onclick=()=>{save();closeDlg();location.hash='manual';render()}})}
 
 /* ---------- configurações ---------- */
-V.config=()=>head('Configurações','Empresa, contas, categorias e backup')+`
+V.config=()=>head('Configurações','Empresa, contas, categorias, backup e importação')+`
  <div class="grid half">
   <form class="card" id="fEmp" style="display:grid;gap:14px;align-content:start"><h2>Sua empresa</h2>
    <label>Nome da empresa<input name="empresa" value="${esc(S.empresa)}" placeholder="Ex.: Minha Loja"></label>
@@ -643,6 +645,7 @@ V.config=()=>head('Configurações','Empresa, contas, categorias e backup')+`
   <div class="card" style="display:grid;gap:12px;align-content:start"><h2>Backup dos seus dados</h2>
    <p class="note" style="margin:0">Seus dados ficam salvos só neste navegador, neste aparelho. Faça um backup toda semana e use-o para passar os dados para outro computador ou celular.</p>
    <button class="btn pri" data-act="exportar">Fazer backup</button>
+   <button class="btn" data-act="planilha">Importar de uma planilha (Excel ou Google)</button>
    <button class="btn" data-act="importar">Restaurar um backup</button>
    <button class="btn" data-act="csv">Exportar lançamentos para Excel (CSV)</button></div>
   <div class="card" style="display:grid;gap:12px;align-content:start"><h2>Recomeçar</h2>
@@ -716,6 +719,98 @@ function cobrar(l){const t=`Olá${l.pessoa?', '+l.pessoa:''}, tudo bem? Passando
 /* ---------- toast ---------- */
 let tt;function toast(msg,undoFn){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>${undoFn?'<button id="tu">Desfazer</button>':''}`;t.hidden=false;if(undoFn)$('#tu').onclick=()=>{undoFn();t.hidden=true};clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undoFn?7000:3000)}
 
+/* ---------- importar de planilha ---------- */
+const nrm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+function parseTab(txt){txt=txt.replace(/^﻿/,'').replace(/\r\n?/g,'\n');
+ const first=txt.split('\n').find(x=>x.trim())||'';const cnt=c=>first.split(c).length-1;
+ const sep=[['\t',cnt('\t')],[';',cnt(';')],[',',cnt(',')]].sort((a,b)=>b[1]-a[1])[0];const d=sep[1]?sep[0]:';';
+ const rows=[];let row=[],cell='',q=false;
+ for(let i=0;i<txt.length;i++){const c=txt[i];
+  if(q){if(c==='"'){if(txt[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c}
+  else if(c==='"'&&cell==='')q=true;else if(c===d){row.push(cell);cell=''}else if(c==='\n'){row.push(cell);rows.push(row);row=[];cell=''}else cell+=c}
+ if(cell!==''||row.length){row.push(cell);rows.push(row)}
+ return rows.map(r=>r.map(c=>c.trim())).filter(r=>r.some(c=>c!==''))}
+function pVal(s){s=String(s??'').trim();if(!s)return NaN;let neg=/^\(.*\)$/.test(s)||/^-|-$|^R\$\s*-/.test(s)||/\bD$/i.test(s);
+ s=s.replace(/[^\d,.]/g,'');if(!s)return NaN;const lc=s.lastIndexOf(','),lp=s.lastIndexOf('.');
+ if(lc>-1&&lp>-1)s=lc>lp?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');
+ else if(lc>-1)s=s.replace(/\./g,'').replace(',','.');
+ else if(lp>-1&&/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
+ const v=Math.round(parseFloat(s)*100)/100;return isNaN(v)?NaN:(neg?-v:v)}
+function pDate(s){s=String(s??'').trim();if(!s)return'';let m;
+ if(/^\d{5}(\.\d+)?$/.test(s)){const n=+s;if(n>20000&&n<80000){const d=new Date(Date.UTC(1899,11,30)+Math.floor(n)*864e5);return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())}}
+ if(m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))return ok(+m[1],+m[2],+m[3]);
+ if(m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/)){let y=+m[3];if(y<100)y+=2000;return ok(y,+m[2],+m[1])}
+ return'';function ok(y,mo,d){if(mo<1||mo>12||d<1||d>31)return'';return y+'-'+pad(mo)+'-'+pad(d)}}
+function pTipo(s){s=nrm(s);if(!s)return'';if(/^transf/.test(s))return't';
+ if(/^(desp|said|debit|pag|gasto|custo|retirad|sangria|saque|compra|expense|out|-$|d$|s$)/.test(s))return'd';
+ if(/^(rec|entrad|credit|venda|ganho|faturament|income|in$|\+$|c$|r$|e$)/.test(s))return'r';return''}
+function pPago(s){s=nrm(s);if(!s)return null;if(/^(sim|s|x|ok|pago|paga|recebid|quitad|feit|realizad|liquidad|baixad|true|1|yes)/.test(s))return true;
+ if(/^(nao|n|nao pago|aberto|em aberto|pendente|a vencer|vence|a pagar|a receber|vencid|atrasad|false|0|no)/.test(s))return false;return null}
+const IMPF=[['venc','Data',true,/^(data|vencimento|venc|dia|data de vencimento|data do lancamento|data lancamento|competencia|date)$|^data\b(?!.*pag)/],
+ ['desc','Descrição',true,/descri|historico|lancamento$|^item|^nome|^produto|^servico/],
+ ['valor','Valor',true,/^valor|^vlr|^total|^quantia|^montante|^preco|^r\$|amount/],
+ ['tipo','Tipo (receita ou despesa)',false,/^tipo|^type|natureza|^entrada.*said|^e\/s|^d\/c|^c\/d|operacao|movimento/],
+ ['cat','Categoria',false,/categ|classifica|plano de conta|^conta contabil|^grupo/],
+ ['pago','Situação (pago ou não)',false,/situa|status|^pago|^recebido|quitad|baixa$/],
+ ['dataPag','Data do pagamento',false,/data.*pag|data.*receb|pagamento em|pago em|data da baixa|data baixa/],
+ ['pessoa','Cliente ou fornecedor',false,/cliente|fornecedor|favorecido|pessoa|^de\/para|beneficiario|pagador/],
+ ['forma','Forma de pagamento',false,/forma|meio de pag|^pagamento$/],
+ ['obs','Observação',false,/observ|^obs|nota|coment/]];
+function guessMap(h){const H=h.map(nrm),used=new Set(),map={};
+ IMPF.filter(f=>f[0]==='dataPag').concat(IMPF.filter(f=>f[0]!=='dataPag')).forEach(([k,,,re])=>{const i=H.findIndex((x,j)=>!used.has(j)&&re.test(x));if(i>-1){map[k]=i;used.add(i)}});return map}
+function impRows(rows,o){const out=[],skip=[];const H=o.cab?rows[0]:null;const body=o.cab?rows.slice(1):rows;const g=(r,k)=>o.map[k]>-1?r[o.map[k]]??'':'';
+ const hoje=today();
+ body.forEach((r,i)=>{const linha=i+(o.cab?2:1);let v=pVal(g(r,'valor'));if(isNaN(v)||v===0){skip.push([linha,'valor vazio ou inválido']);return}
+  let t=pTipo(g(r,'tipo'));if(t==='t'){skip.push([linha,'transferência entre contas']);return}
+  if(!t)t=o.sem==='sinal'?(v<0?'d':'r'):o.sem;v=Math.abs(v);
+  const venc=pDate(g(r,'venc'));if(!venc){skip.push([linha,'data vazia ou inválida']);return}
+  let pago=pPago(g(r,'pago'));const dp=pDate(g(r,'dataPag'));if(pago===null)pago=o.map.dataPag>-1&&g(r,'dataPag').trim()?!!dp:(o.autoPago&&venc<=hoje);
+  out.push({tipo:t,desc:g(r,'desc').trim()||(t==='r'?'Receita importada':'Despesa importada'),catNome:g(r,'cat').trim(),valor:v,venc,pago,dataPag:pago?(dp||venc):'',forma:g(r,'forma').trim(),pessoa:g(r,'pessoa').trim(),obs:g(r,'obs').trim()})});
+ return{out,skip}}
+function planilhaDlg(){openDlg(`<form method="dialog" id="fp"><h2>Importar de uma planilha</h2>
+ <p class="note" style="margin:0">Traga os lançamentos que você já tem no Excel ou no Google Planilhas. Duas formas:</p>
+ <ul class="note" style="margin:0;padding-left:18px"><li><b>Mais fácil:</b> na sua planilha, selecione as linhas (com o cabeçalho), copie com Ctrl+C e cole aqui embaixo.</li>
+ <li><b>Ou</b> salve a planilha como CSV (Excel: Salvar como &gt; CSV. Google Planilhas: Arquivo &gt; Fazer download &gt; CSV) e escolha o arquivo.</li></ul>
+ <input type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" id="pf">
+ <textarea id="pt" placeholder="Ou cole aqui as linhas copiadas da sua planilha"></textarea>
+ <div class="acts"><button type="button" class="btn" id="bcan">Cancelar</button><button class="btn pri">Continuar</button></div></form>`,()=>{
+ $('#bcan').onclick=closeDlg;
+ $('#pf').onchange=async e=>{const f=e.target.files[0];if(!f)return;const buf=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(buf);if(t.includes('�'))t=new TextDecoder('windows-1252').decode(buf);$('#pt').value=t};
+ $('#fp').onsubmit=e=>{e.preventDefault();const rows=parseTab($('#pt').value);if(rows.length<1)return toast('Cole as linhas da planilha ou escolha um arquivo');mapDlg(rows)}})}
+function mapDlg(rows){const map0=guessMap(rows[0]);const cab=Object.keys(map0).length>=2;
+ const n=Math.max(...rows.map(r=>r.length));const cols=Array.from({length:n},(_,i)=>cab?(rows[0][i]||`Coluna ${i+1}`):`Coluna ${i+1} (ex.: ${rows[0][i]||'vazia'})`);
+ const opt=(k,sel)=>`<option value="-1">${IMPF.find(f=>f[0]===k)[2]?'Escolha a coluna':'Não tenho'}</option>`+cols.map((c,i)=>`<option value="${i}" ${sel===i?'selected':''}>${esc(c.length>40?c.slice(0,40)+'…':c)}</option>`).join('');
+ openDlg(`<form method="dialog" id="fm"><h2>Qual coluna é qual?</h2>
+ <p class="note" style="margin:0">Já tentamos adivinhar pelo nome das colunas. Confira e ajuste se precisar.</p>
+ <label class="check"><input type="checkbox" id="mcab" ${cab?'checked':''}><span>A primeira linha é o cabeçalho (nomes das colunas)</span></label>
+ <div class="f2">${IMPF.map(([k,t,req])=>`<label>${t}${req?' *':''}<select data-mk="${k}">${opt(k,map0[k])}</select></label>`).join('')}</div>
+ <label>Quando não houver coluna de tipo, os lançamentos são<select id="msem"><option value="sinal">Pelo sinal: valor negativo é despesa, positivo é receita</option><option value="r">Todos receitas</option><option value="d">Todos despesas</option></select></label>
+ <label>Entram na conta<select id="mconta">${S.contas.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select></label>
+ <label class="check"><input type="checkbox" id="mpago" checked><span>Sem coluna de situação: marcar como pagos/recebidos os que têm data até hoje</span></label>
+ ${S.exemplo?`<label class="check"><input type="checkbox" id="mex" checked><span>Apagar a empresa de exemplo antes de importar</span></label>`:''}
+ <div id="mprev"></div>
+ <div class="acts"><button type="button" class="btn" id="bvolta">Voltar</button><button class="btn pri" id="bimp">Importar</button></div></form>`,d=>{
+  if(S.contas[1])$('#mconta').value=S.contas[1].id;
+  const opts=()=>{const map={};d.querySelectorAll('[data-mk]').forEach(s=>map[s.dataset.mk]=+s.value);return{map,cab:$('#mcab').checked,sem:$('#msem').value,autoPago:$('#mpago').checked}};
+  const prev=()=>{const o=opts();const falta=IMPF.filter(f=>f[2]&&!(o.map[f[0]]>-1)).map(f=>f[1]);
+   if(falta.length){$('#mprev').innerHTML=`<p class="note" style="margin:0;color:var(--red,#c0392b)">Escolha a coluna de: ${falta.join(', ')}.</p>`;$('#bimp').disabled=true;return}
+   const{out,skip}=impRows(rows,o);$('#bimp').disabled=!out.length;$('#bimp').textContent=out.length?`Importar ${out.length} lançamento${out.length>1?'s':''}`:'Importar';
+   $('#mprev').innerHTML=`<p style="margin:0 0 8px"><b>${out.length}</b> lançamento${out.length===1?'':'s'} pronto${out.length===1?'':'s'} para importar${skip.length?` · <span class="note">${skip.length} linha${skip.length>1?'s':''} ignorada${skip.length>1?'s':''}</span>`:''}</p>
+   ${out.length?`<div class="scroll"><table><thead><tr><th>Data</th><th>Descrição</th><th>Tipo</th><th class="n">Valor</th><th>Situação</th></tr></thead><tbody>${out.slice(0,6).map(l=>`<tr><td>${fmtD(l.venc)}</td><td>${esc(l.desc)}</td><td>${l.tipo==='r'?'Receita':'Despesa'}</td><td class="n">${brl(l.valor)}</td><td>${l.pago?(l.tipo==='r'?'Recebido':'Pago'):'Em aberto'}</td></tr>`).join('')}</tbody></table></div>${out.length>6?`<p class="note" style="margin:6px 0 0">e mais ${out.length-6}…</p>`:''}`:''}
+   ${skip.length?`<details class="note" style="margin-top:6px"><summary>Ver linhas ignoradas</summary>${skip.slice(0,30).map(([n,m])=>`Linha ${n}: ${m}`).join('<br>')}${skip.length>30?'<br>…':''}</details>`:''}`};
+  d.querySelectorAll('select,input').forEach(x=>x.onchange=prev);prev();
+  $('#bvolta').onclick=planilhaDlg;
+  $('#fm').onsubmit=e=>{e.preventDefault();const o=opts();const{out}=impRows(rows,o);if(!out.length)return;
+   const old=JSON.parse(JSON.stringify(S));
+   if(S.exemplo&&$('#mex')?.checked){S=blank();S.contas=old.contas.map(c=>Object.assign({},c,{saldoIni:0}))}
+   const conta=S.contas.find(c=>c.id===$('#mconta').value)?S.contas.find(c=>c.id===$('#mconta').value).id:S.contas[0].id;let novas=0;
+   const catId=(nome,t)=>{const outra=S.cats.find(c=>c.tipo===t&&nrm(c.nome)===(t==='r'?'outras receitas':'outras despesas'))||S.cats.find(c=>c.tipo===t);
+    if(!nome)return outra?.id||'';const k=nrm(nome);let c=S.cats.find(x=>x.tipo===t&&nrm(x.nome)===k);
+    if(!c){c={id:'k'+uid(),tipo:t,nome:nome.slice(0,60),grupo:t==='r'?'rec':'fix'};S.cats.push(c);novas++}return c.id};
+   out.forEach(l=>{const f=FORMAS.find(x=>nrm(x)===nrm(l.forma))||(l.forma||'Pix');S.lanc.push({id:uid(),tipo:l.tipo,desc:l.desc,cat:catId(l.catNome,l.tipo),valor:l.valor,venc:l.venc,pago:l.pago,dataPag:l.dataPag,forma:f,pessoa:l.pessoa,obs:l.obs,conta,dest:''})});
+   save();closeDlg();location.hash='lancamentos';render();
+   toast(`${out.length} lançamento${out.length>1?'s':''} importado${out.length>1?'s':''}${novas?` e ${novas} categoria${novas>1?'s':''} nova${novas>1?'s':''}`:''}`,()=>{S=old;save();render()})}})}
+
 /* ---------- eventos ---------- */
 document.addEventListener('click',e=>{
  const mv=e.target.closest('[data-mv]');if(mv){const d=new Date(cur.y,cur.m+ +mv.dataset.mv,1);cur={y:d.getFullYear(),m:d.getMonth()};render();return}
@@ -737,6 +832,7 @@ document.addEventListener('click',e=>{
  else if(a==='delcat'){readCats();S.cats=S.cats.filter(c=>c.id!==id);delete S.orc[id];save();render();toast('Categoria removida')}
  else if(a==='exportar'){const t=JSON.stringify(S);const n=`backup-caixa-em-dia-${today()}.json`;download(n,t,'application/json');textDlg('Backup dos seus dados',t,n,'application/json')}
  else if(a==='importar')importDlg();
+ else if(a==='planilha')planilhaDlg();
  else if(a==='csv'){const t=csv();const n=`lancamentos-${today()}.csv`;download(n,t,'text/csv');textDlg('Lançamentos em CSV',t,n,'text/csv')}
  else if(a==='exemplo')confirmDlg('Carregar a empresa de exemplo?','Os dados atuais deste navegador serão trocados por uma confeitaria de exemplo. Faça backup antes se quiser guardar os seus.','Carregar exemplo',()=>{const old=S;S=sample();save();render();toast('Empresa de exemplo carregada',()=>{S=old;save();render()})});
  else if(a==='zerar')confirmDlg(S.exemplo?'Começar com os seus dados?':'Apagar todos os dados?',S.exemplo?'A empresa de exemplo será apagada e o gestor fica pronto para você. Depois, preencha o nome da empresa e o saldo de cada conta.':'Todos os lançamentos deste navegador serão apagados. Faça um backup antes se quiser guardar.',S.exemplo?'Apagar exemplo':'Apagar tudo',()=>{const old=S;S=blank();if(!old.exemplo){S.cats=old.cats;S.contas=old.contas.map(c=>Object.assign({},c,{saldoIni:0}))}save();location.hash='config';render();toast(old.exemplo?'Pronto! Comece pelos dados da empresa e das contas.':'Dados apagados',()=>{S=old;save();render()})});
